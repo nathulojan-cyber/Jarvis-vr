@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>JARVIS VR HUD V1</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000; color: #5ce1ff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    overflow: hidden; user-select: none;
+  }
+
+  #controls-bar {
+    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+    z-index: 30; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
+    background: rgba(5, 18, 28, 0.85); border: 1px solid rgba(92, 225, 255, 0.45);
+    padding: 6px 10px; border-radius: 10px; backdrop-filter: blur(6px);
+  }
+  button {
+    background: rgba(92, 225, 255, 0.14); color: #bdf4ff;
+    border: 1px solid rgba(92, 225, 255, 0.55); border-radius: 6px;
+    padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  button.active { background: #5ce1ff; color: #03131c; }
+
+  #vr-stage {
+    display: flex; width: 100vw; height: 100vh;
+  }
+  .eye {
+    position: relative; width: 50vw; height: 100vh;
+    overflow: hidden; border-right: 1px solid rgba(92, 225, 255, 0.25);
+  }
+  .eye:last-child { border-right: none; }
+
+  video.cam {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; filter: contrast(1.08) saturate(0.85);
+  }
+  .beach-bg {
+    position: absolute; inset: 0; display: none;
+    background: linear-gradient(180deg, #0b3c5d 0%, #1d8a99 52%, #e6ccb2 55%, #d4a373 100%);
+  }
+  body.beach-mode .beach-bg { display: block; }
+  body.beach-mode video.cam { opacity: 0.18; }
+
+  .hud-layer {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 12px;
+    background: radial-gradient(circle at center, transparent 48%, rgba(0, 18, 28, 0.65) 100%);
+  }
+  .top-row { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.08em; }
+  .pill {
+    background: rgba(0, 20, 32, 0.72); border: 1px solid rgba(92, 225, 255, 0.45);
+    padding: 3px 7px; border-radius: 999px;
+  }
+
+  .reticle {
+    position: absolute; left: 50%; top: 50%;
+    width: 110px; height: 110px; margin: -55px 0 0 -55px;
+    border: 1.5px dashed rgba(92, 225, 255, 0.75); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.08s linear;
+  }
+  .reticle::after {
+    content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: #5ce1ff; box-shadow: 0 0 12px #5ce1ff;
+  }
+
+  .arc-reactor {
+    position: absolute; right: 16px; bottom: 52px;
+    width: 54px; height: 54px; border-radius: 50%;
+    border: 2px solid #5ce1ff;
+    box-shadow: 0 0 16px rgba(92, 225, 255, 0.8), inset 0 0 12px rgba(92, 225, 255, 0.6);
+    display: none; align-items: center; justify-content: center; font-size: 9px;
+  }
+  body.arc-mode .arc-reactor { display: flex; }
+
+  .apps-overlay {
+    position: absolute; inset: 22% 10%; display: none;
+    grid-template-columns: repeat(3, 1fr); gap: 8px; align-content: center;
+  }
+  body.apps-mode .apps-overlay { display: grid; }
+  .app-tile {
+    background: rgba(8, 34, 48, 0.82); border: 1px solid rgba(92, 225, 255, 0.6);
+    border-radius: 8px; padding: 8px 4px; text-align: center; font-size: 10px;
+  }
+
+  .bottom-bar {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    font-size: 10px; gap: 6px;
+  }
+  .log-box {
+    background: rgba(0, 16, 26, 0.78); border-left: 2px solid #5ce1ff;
+    padding: 4px 8px; max-width: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+</style>
+</head>
+<body>
+
+<div id="controls-bar">
+  <button id="btn-cam">Camera</button>
+  <button id="btn-gyro">Gyro</button>
+  <button id="btn-apps">Apps</button>
+  <button id="btn-arc">Arc</button>
+  <button id="btn-beach">Beach</button>
+  <button id="btn-voice">Voice</button>
+  <button id="btn-fs">Full</button>
+</div>
+
+<div id="vr-stage">
+  <div class="eye" id="eye-left"></div>
+  <div class="eye" id="eye-right"></div>
+</div>
+
+<script>
+  const eyeTemplate = `
+    <div class="beach-bg"></div>
+    <video class="cam" autoplay playsinline muted></video>
+    <div class="hud-layer">
+      <div class="top-row">
+        <span class="pill">JARVIS V1</span>
+        <span class="pill" id="orient-txt">YAW 0°</span>
+      </div>
+      <div class="reticle"></div>
+      <div class="apps-overlay">
+        <div class="app-tile">SCAN</div>
+        <div class="app-tile">MAPS</div>
+        <div class="app-tile">NOTES</div>
+        <div class="app-tile">MUSIC</div>
+        <div class="app-tile">BOXING</div>
+        <div class="app-tile">AI CHAT</div>
+      </div>
+      <div class="arc-reactor">ARC</div>
+      <div class="bottom-bar">
+        <div class="log-box" id="status-log">Ready. Tap Camera to start passthrough.</div>
+        <span class="pill" id="mode-txt">HUD</span>
+      </div>
+    </div>
+  `;
+  document.getElementById("eye-left").innerHTML = eyeTemplate;
+  document.getElementById("eye-right").innerHTML = eyeTemplate;
+
+  const videos = [...document.querySelectorAll("video.cam")];
+  const logEls = [...document.querySelectorAll("#status-log")];
+  const orientEls = [...document.querySelectorAll("#orient-txt")];
+  const reticles = [...document.querySelectorAll(".reticle")];
+  let stream = null;
+
+  function setStatus(msg) {
+    logEls.forEach(el => el.textContent = msg);
+  }
+
+  document.getElementById("btn-cam").onclick = async () => {
+    try {
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+        setStatus("Camera stopped.");
+        return;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+      videos.forEach(v => { v.srcObject = stream; });
+      setStatus("Passthrough active.");
+    } catch (e) {
+      setStatus("Camera blocked (use HTTPS or localhost).");
+    }
+  };
+
+  document.getElementById("btn-gyro").onclick = async (e) => {
+    const btn = e.currentTarget;
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") {
+      try {
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== "granted") return setStatus("Gyro permission denied.");
+      } catch (_) {}
+    }
+    window.addEventListener("deviceorientation", (ev) => {
+      const yaw = Math.round(ev.alpha || 0);
+      const pitch = Math.round(ev.beta || 0);
+      const dx = Math.max(-35, Math.min(35, (ev.gamma || 0) * 0.8));
+      const dy = Math.max(-25, Math.min(25, (pitch - 45) * 0.5));
+      orientEls.forEach(el => el.textContent = `YAW ${yaw}° PITCH ${pitch}°`);
+      reticles.forEach(r => r.style.transform = `translate(${dx}px, ${dy}px)`);
+    });
+    btn.classList.add("active");
+    setStatus("Gyro tracking enabled.");
+  };
+
+  const toggleClass = (btnId, cls, label) => {
+    document.getElementById(btnId).onclick = (e) => {
+      document.body.classList.toggle(cls);
+      e.currentTarget.classList.toggle("active");
+      document.querySelectorAll("#mode-txt").forEach(el => {
+        el.textContent = document.body.classList.contains(cls) ? label : "HUD";
+      });
+    };
+  };
+  toggleClass("btn-apps", "apps-mode", "APPS");
+  toggleClass("btn-arc", "arc-mode", "ARC");
+  toggleClass("btn-beach", "beach-mode", "BEACH");
+
+  document.getElementById("btn-voice").onclick = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return setStatus("Speech recognition not supported here.");
+    const rec = new SR();
+    rec.lang = "en-US";
+    rec.onresult = (ev) => {
+      const cmd = ev.results[0][0].transcript.toLowerCase();
+      setStatus("Heard: " + cmd);
+      if (cmd.includes("app")) document.getElementById("btn-apps").click();
+      if (cmd.includes("arc")) document.getElementById("btn-arc").click();
+      if (cmd.includes("beach")) document.getElementById("btn-beach").click();
+    };
+    rec.start();
+    setStatus("Listening for JARVIS command...");
+  };
+
+  document.getElementById("btn-fs").onclick = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) {}
+  };
+</script>
+</body>
+</html>
