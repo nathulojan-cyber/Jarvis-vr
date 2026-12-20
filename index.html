@@ -1,234 +1,214 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>JARVIS VR HUD V1</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000"><title>VR Passthrough HUD</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%; height: 100%;
-    background: #000; color: #5ce1ff;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    overflow: hidden; user-select: none;
-  }
-
-  #controls-bar {
-    position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
-    z-index: 30; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center;
-    background: rgba(5, 18, 28, 0.85); border: 1px solid rgba(92, 225, 255, 0.45);
-    padding: 6px 10px; border-radius: 10px; backdrop-filter: blur(6px);
-  }
-  button {
-    background: rgba(92, 225, 255, 0.14); color: #bdf4ff;
-    border: 1px solid rgba(92, 225, 255, 0.55); border-radius: 6px;
-    padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
-  }
-  button.active { background: #5ce1ff; color: #03131c; }
-
-  #vr-stage {
-    display: flex; width: 100vw; height: 100vh;
-  }
-  .eye {
-    position: relative; width: 50vw; height: 100vh;
-    overflow: hidden; border-right: 1px solid rgba(92, 225, 255, 0.25);
-  }
-  .eye:last-child { border-right: none; }
-
-  video.cam {
-    position: absolute; inset: 0; width: 100%; height: 100%;
-    object-fit: cover; filter: contrast(1.08) saturate(0.85);
-  }
-  .beach-bg {
-    position: absolute; inset: 0; display: none;
-    background: linear-gradient(180deg, #0b3c5d 0%, #1d8a99 52%, #e6ccb2 55%, #d4a373 100%);
-  }
-  body.beach-mode .beach-bg { display: block; }
-  body.beach-mode video.cam { opacity: 0.18; }
-
-  .hud-layer {
-    position: absolute; inset: 0; pointer-events: none;
-    display: flex; flex-direction: column; justify-content: space-between;
-    padding: 12px;
-    background: radial-gradient(circle at center, transparent 48%, rgba(0, 18, 28, 0.65) 100%);
-  }
-  .top-row { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.08em; }
-  .pill {
-    background: rgba(0, 20, 32, 0.72); border: 1px solid rgba(92, 225, 255, 0.45);
-    padding: 3px 7px; border-radius: 999px;
-  }
-
-  .reticle {
-    position: absolute; left: 50%; top: 50%;
-    width: 110px; height: 110px; margin: -55px 0 0 -55px;
-    border: 1.5px dashed rgba(92, 225, 255, 0.75); border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    transition: transform 0.08s linear;
-  }
-  .reticle::after {
-    content: ""; width: 8px; height: 8px; border-radius: 50%;
-    background: #5ce1ff; box-shadow: 0 0 12px #5ce1ff;
-  }
-
-  .arc-reactor {
-    position: absolute; right: 16px; bottom: 52px;
-    width: 54px; height: 54px; border-radius: 50%;
-    border: 2px solid #5ce1ff;
-    box-shadow: 0 0 16px rgba(92, 225, 255, 0.8), inset 0 0 12px rgba(92, 225, 255, 0.6);
-    display: none; align-items: center; justify-content: center; font-size: 9px;
-  }
-  body.arc-mode .arc-reactor { display: flex; }
-
-  .apps-overlay {
-    position: absolute; inset: 22% 10%; display: none;
-    grid-template-columns: repeat(3, 1fr); gap: 8px; align-content: center;
-  }
-  body.apps-mode .apps-overlay { display: grid; }
-  .app-tile {
-    background: rgba(8, 34, 48, 0.82); border: 1px solid rgba(92, 225, 255, 0.6);
-    border-radius: 8px; padding: 8px 4px; text-align: center; font-size: 10px;
-  }
-
-  .bottom-bar {
-    display: flex; justify-content: space-between; align-items: flex-end;
-    font-size: 10px; gap: 6px;
-  }
-  .log-box {
-    background: rgba(0, 16, 26, 0.78); border-left: 2px solid #5ce1ff;
-    padding: 4px 8px; max-width: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-</style>
-</head>
-<body>
-
-<div id="controls-bar">
-  <button id="btn-cam">Camera</button>
-  <button id="btn-gyro">Gyro</button>
-  <button id="btn-apps">Apps</button>
-  <button id="btn-arc">Arc</button>
-  <button id="btn-beach">Beach</button>
-  <button id="btn-voice">Voice</button>
-  <button id="btn-fs">Full</button>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font:14px system-ui,sans-serif;color:#9ef;touch-action:none;user-select:none;-webkit-user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%}
+button{font:inherit;color:#9ef;background:#012a38;border:1px solid #0cf;border-radius:8px;padding:8px 14px}
+#start{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:radial-gradient(#023,#000);text-align:center;padding:16px}
+#start h1{margin:0;letter-spacing:4px;font-weight:300;color:#2ff}
+#start p{max-width:520px;margin:0;opacity:.8}#msg{color:#fc6;min-height:1.2em}
+#ctl{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:5;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;padding:8px 14px;background:#001a24ee;border:1px solid #0cf8;border-radius:12px;transition:opacity .4s;max-width:94vw}
+#ctl.hide{opacity:0;pointer-events:none}
+#ctl label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#ctl input[type=range]{width:120px}
+</style></head><body>
+<canvas id="gl"></canvas>
+<div id="start"><h1>VR PASSTHROUGH HUD</h1>
+<p>Landscape phone in a split-screen headset. Grants camera, motion sensors and fullscreen. Tap empty space in the HUD to show settings.</p>
+<button id="go">ENTER</button><div id="msg"></div></div>
+<div id="ctl" class="hide">
+<label>IPD <input id="ipd" type="range" min="56" max="72" step="0.5" value="64"><b id="ipdv">64</b>mm</label>
+<label><input id="barrel" type="checkbox" checked>Barrel</label>
+<label><input id="vig" type="checkbox" checked>Vignette</label>
+<label><input id="det" type="checkbox">Object detect</label>
+<label><input id="beach" type="checkbox">Beach</label>
+<button id="rec">Recenter</button><button id="fs">Fullscreen</button>
 </div>
-
-<div id="vr-stage">
-  <div class="eye" id="eye-left"></div>
-  <div class="eye" id="eye-right"></div>
-</div>
-
+<video id="cam" playsinline muted autoplay style="display:none"></video>
 <script>
-  const eyeTemplate = `
-    <div class="beach-bg"></div>
-    <video class="cam" autoplay playsinline muted></video>
-    <div class="hud-layer">
-      <div class="top-row">
-        <span class="pill">JARVIS V1</span>
-        <span class="pill" id="orient-txt">YAW 0°</span>
-      </div>
-      <div class="reticle"></div>
-      <div class="apps-overlay">
-        <div class="app-tile">SCAN</div>
-        <div class="app-tile">MAPS</div>
-        <div class="app-tile">NOTES</div>
-        <div class="app-tile">MUSIC</div>
-        <div class="app-tile">BOXING</div>
-        <div class="app-tile">AI CHAT</div>
-      </div>
-      <div class="arc-reactor">ARC</div>
-      <div class="bottom-bar">
-        <div class="log-box" id="status-log">Ready. Tap Camera to start passthrough.</div>
-        <span class="pill" id="mode-txt">HUD</span>
-      </div>
-    </div>
-  `;
-  document.getElementById("eye-left").innerHTML = eyeTemplate;
-  document.getElementById("eye-right").innerHTML = eyeTemplate;
-
-  const videos = [...document.querySelectorAll("video.cam")];
-  const logEls = [...document.querySelectorAll("#status-log")];
-  const orientEls = [...document.querySelectorAll("#orient-txt")];
-  const reticles = [...document.querySelectorAll(".reticle")];
-  let stream = null;
-
-  function setStatus(msg) {
-    logEls.forEach(el => el.textContent = msg);
-  }
-
-  document.getElementById("btn-cam").onclick = async () => {
-    try {
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-        setStatus("Camera stopped.");
-        return;
-      }
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" } },
-        audio: false
-      });
-      videos.forEach(v => { v.srcObject = stream; });
-      setStatus("Passthrough active.");
-    } catch (e) {
-      setStatus("Camera blocked (use HTTPS or localhost).");
-    }
-  };
-
-  document.getElementById("btn-gyro").onclick = async (e) => {
-    const btn = e.currentTarget;
-    if (typeof DeviceOrientationEvent !== "undefined" &&
-        typeof DeviceOrientationEvent.requestPermission === "function") {
-      try {
-        const res = await DeviceOrientationEvent.requestPermission();
-        if (res !== "granted") return setStatus("Gyro permission denied.");
-      } catch (_) {}
-    }
-    window.addEventListener("deviceorientation", (ev) => {
-      const yaw = Math.round(ev.alpha || 0);
-      const pitch = Math.round(ev.beta || 0);
-      const dx = Math.max(-35, Math.min(35, (ev.gamma || 0) * 0.8));
-      const dy = Math.max(-25, Math.min(25, (pitch - 45) * 0.5));
-      orientEls.forEach(el => el.textContent = `YAW ${yaw}° PITCH ${pitch}°`);
-      reticles.forEach(r => r.style.transform = `translate(${dx}px, ${dy}px)`);
-    });
-    btn.classList.add("active");
-    setStatus("Gyro tracking enabled.");
-  };
-
-  const toggleClass = (btnId, cls, label) => {
-    document.getElementById(btnId).onclick = (e) => {
-      document.body.classList.toggle(cls);
-      e.currentTarget.classList.toggle("active");
-      document.querySelectorAll("#mode-txt").forEach(el => {
-        el.textContent = document.body.classList.contains(cls) ? label : "HUD";
-      });
-    };
-  };
-  toggleClass("btn-apps", "apps-mode", "APPS");
-  toggleClass("btn-arc", "arc-mode", "ARC");
-  toggleClass("btn-beach", "beach-mode", "BEACH");
-
-  document.getElementById("btn-voice").onclick = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return setStatus("Speech recognition not supported here.");
-    const rec = new SR();
-    rec.lang = "en-US";
-    rec.onresult = (ev) => {
-      const cmd = ev.results[0][0].transcript.toLowerCase();
-      setStatus("Heard: " + cmd);
-      if (cmd.includes("app")) document.getElementById("btn-apps").click();
-      if (cmd.includes("arc")) document.getElementById("btn-arc").click();
-      if (cmd.includes("beach")) document.getElementById("btn-beach").click();
-    };
-    rec.start();
-    setStatus("Listening for JARVIS command...");
-  };
-
-  document.getElementById("btn-fs").onclick = async () => {
-    try {
-      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-      else await document.exitFullscreen();
-    } catch (_) {}
-  };
-</script>
-</body>
-</html>
+'use strict';
+const $=id=>document.getElementById(id), cam=$('cam'), glc=$('gl'), ctl=$('ctl');
+const S={ipd:64,barrel:1,vig:1,det:0,beach:0,app:null,menu:0,preds:[],cells:[],mode:'idle',status:'',notes:[],chat:['Say "help" for commands.'],
+  trail:[],pos:null,speed:0,box:{on:0,t:[],score:0,combo:0,time:0,last:0},sun:0};
+try{S.notes=JSON.parse(localStorage.vrNotes||'[]')}catch(e){}
+const $on=(id,f)=>$(id).addEventListener('input',f);
+$on('ipd',e=>{S.ipd=+e.target.value;$('ipdv').textContent=S.ipd});
+$on('barrel',e=>S.barrel=e.target.checked?1:0);$on('vig',e=>S.vig=e.target.checked?1:0);
+$on('beach',e=>setBeach(e.target.checked));$on('det',e=>setDet(e.target.checked));
+function setBeach(v){S.beach=v?1:0;$('beach').checked=!!v}
+$('rec').onclick=()=>{yaw0=sm.a};$('fs').onclick=()=>goFull();
+// ---- Auto-hide controls in fullscreen
+let hideT=0;
+function showCtl(){ctl.classList.remove('hide');clearTimeout(hideT);if(document.fullscreenElement)hideT=setTimeout(()=>ctl.classList.add('hide'),4000)}
+ctl.addEventListener('touchstart',showCtl,{passive:true});ctl.addEventListener('input',showCtl);
+document.addEventListener('fullscreenchange',()=>document.fullscreenElement?showCtl():(clearTimeout(hideT),ctl.classList.remove('hide')));
+async function goFull(){try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await screen.orientation.lock('landscape')}catch(e){}}
+// ---- Gyro w/ smoothing
+const raw={a:0,b:0,g:0},sm={a:0,b:0,g:0};let yaw0=0,gotO=0,first=1;
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;raw.a=e.alpha;raw.b=e.beta;raw.g=e.gamma;gotO=1});
+addEventListener('devicemotion',e=>{const a=e.acceleration;if(a&&S.app=='boxing'&&Math.hypot(a.x||0,a.y||0,a.z||0)>14)punch()});
+let yaw=0,pitch=0,roll=0;
+function updOri(){
+  if(first&&gotO){Object.assign(sm,raw);yaw0=raw.a;first=0}
+  const k=.12;sm.a=(sm.a+((((raw.a-sm.a+540)%360)-180)*k)+360)%360;sm.b+=(raw.b-sm.b)*k;sm.g+=(raw.g-sm.g)*k;
+  const ang=(screen.orientation&&screen.orientation.angle)||window.orientation||90, l=(ang==270||ang==-90);
+  yaw=((sm.a-yaw0+540)%360)-180;pitch=l?sm.g-90:-90-sm.g;roll=(l?-1:1)*sm.b;
+  if(pitch<-180)pitch+=360;if(pitch>180)pitch-=360;
+}
+// ---- WebGL compositor (stereo split, IPD, barrel, vignette)
+const gl=glc.getContext('webgl',{antialias:false,alpha:false});
+const VS='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+const FS=`precision mediump float;varying vec2 v;uniform sampler2D V,H;uniform vec2 vs;uniform float off,k,vig,beach;
+void main(){float e=step(.5,v.x);vec2 u=vec2(v.x*2.-e,v.y);u.x+=e<.5?off:-off;
+vec2 p=(u-.5)*2.;p*=1.+k*dot(p,p);p/=1.+k*.5;vec2 d=p*.5+.5;
+if(d.x<0.||d.x>1.||d.y<0.||d.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+vec3 c=texture2D(V,(d-.5)*vs+.5).rgb;
+if(beach>.5){c=(c-.5)*1.2+.5;c=c/(1.+c*.3)*1.3;c*=vec3(1.04,1.,.92);}
+vec4 h=texture2D(H,d+vec2(e<.5?.003:-.003,0.));c=mix(c,h.rgb,h.a);
+c*=1.-vig*smoothstep(.6,1.2,length((u-.5)*2.));gl_FragColor=vec4(c,1.);}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o}
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const ap=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(ap);gl.vertexAttribPointer(ap,2,gl.FLOAT,false,0,0);
+function tex(i){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);
+  for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,255]));return t}
+tex(0);tex(1);gl.uniform1i(gl.getUniformLocation(pr,'V'),0);gl.uniform1i(gl.getUniformLocation(pr,'H'),1);
+gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+const U=n=>gl.getUniformLocation(pr,n);
+const hud=document.createElement('canvas'),hx=hud.getContext('2d');let W2=600,H=540,HS=1;
+function resize(){const d=Math.min(devicePixelRatio||1,2);glc.width=innerWidth*d;glc.height=innerHeight*d;gl.viewport(0,0,glc.width,glc.height);
+  W2=innerWidth/2;H=innerHeight;HS=Math.min(d,1.5);hud.width=Math.round(W2*HS);hud.height=Math.round(H*HS)}
+addEventListener('resize',resize);resize();
+let vs=[1,1];
+function v2h(x,y){return[((x-.5)/vs[0]+.5)*W2,((y-.5)/vs[1]+.5)*H]}
+// ---- Object detection (coco-ssd w/ offline motion fallback)
+let model=null,loading=0,prevL=null;const sc=document.createElement('canvas');sc.width=32;sc.height=18;const sx=sc.getContext('2d',{willReadFrequently:true});
+function loadJS(u){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s);setTimeout(()=>no(new Error('timeout')),20000)})}
+async function setDet(v){S.det=v?1:0;$('det').checked=!!v;S.preds=[];S.cells=[];prevL=null;if(!v){S.mode='idle';return}
+  if(model){S.mode='ai';return}S.mode='motion';S.status='Loading AI model...';
+  if(loading||!navigator.onLine){if(!navigator.onLine)S.status='OFFLINE: motion scan fallback';return}
+  loading=1;try{
+    if(!window.tf)await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js');
+    if(!window.cocoSsd)await loadJS('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js');
+    model=await cocoSsd.load({base:'lite_mobilenet_v2'});S.status='AI model ready';if(S.det)S.mode='ai';
+  }catch(e){S.status='AI unavailable: motion scan fallback';S.mode='motion'}loading=0}
+let detBusy=0,lastDet=0;
+async function detect(now){
+  if(!S.det||cam.readyState<2||now-lastDet<250||detBusy)return;lastDet=now;detBusy=1;
+  try{
+    if(S.mode=='ai'&&model){const r=await model.detect(cam,12);const vw=cam.videoWidth,vh=cam.videoHeight;
+      S.preds=r.filter(p=>p.score>.45).map(p=>({c:p.class,s:p.score,x:p.bbox[0]/vw,y:p.bbox[1]/vh,w:p.bbox[2]/vw,h:p.bbox[3]/vh}))}
+    else{sx.drawImage(cam,0,0,32,18);const d=sx.getImageData(0,0,32,18).data,L=new Float32Array(576);
+      for(let i=0;i<576;i++)L[i]=d[i*4]*.3+d[i*4+1]*.6+d[i*4+2]*.1;
+      S.cells=[];if(prevL)for(let i=0;i<576;i++)if(Math.abs(L[i]-prevL[i])>26)S.cells.push([i%32/32,(i/32|0)/18]);prevL=L}
+  }catch(e){}detBusy=0}
+// ---- Geolocation (Maps)
+function startGeo(){if(!navigator.geolocation)return;navigator.geolocation.watchPosition(p=>{const c=p.coords;S.pos=c;S.speed=c.speed||0;
+  const l=S.trail[S.trail.length-1];if(!l||Math.hypot(l[0]-c.longitude,l[1]-c.latitude)>2e-5){S.trail.push([c.longitude,c.latitude]);if(S.trail.length>200)S.trail.shift()}},()=>{},{enableHighAccuracy:true})}
+// ---- Speech / chat
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function say(t){S.chat.push('AI: '+t);if(S.chat.length>7)S.chat.shift();try{speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
+function reply(q){S.chat.push('> '+q);q=q.toLowerCase();
+  if(/help/.test(q))say('Try: scan, what do you see, beach mode, time, maps, boxing, note, status.');
+  else if(/see|detect|object/.test(q)){if(!S.det)setDet(1);const n=S.preds.map(p=>p.c);say(n.length?'I see '+[...new Set(n)].join(', '):'Nothing detected yet.')}
+  else if(/beach/.test(q)){setBeach(!S.beach);say('Beach mode '+(S.beach?'on':'off'))}
+  else if(/time/.test(q))say(new Date().toLocaleTimeString());
+  else if(/map/.test(q)){S.app='maps';say('Opening maps')}else if(/box/.test(q)){S.app='boxing';say('Opening boxing')}
+  else if(/scan/.test(q)){S.app='scan';setDet(1);say('Scanning')}
+  else if(/note/.test(q)){addNote(q.replace(/.*note/,'').trim()||'Voice note');say('Note saved')}
+  else if(/status/.test(q))say('Heading '+Math.round(sm.a)+' degrees. Detection '+(S.det?S.mode:'off')+'. IPD '+S.ipd+' millimetres.');
+  else say('I am an offline assistant. Say help for commands.')}
+function listen(cb){if(!SR){const t=prompt('Type:');if(t)cb(t);return}const r=new SR();r.lang=navigator.language||'en-US';r.onresult=e=>cb(e.results[0][0].transcript);r.onerror=()=>{};try{r.start()}catch(e){}}
+function addNote(t){if(!t)return;S.notes.unshift(t);S.notes=S.notes.slice(0,30);try{localStorage.vrNotes=JSON.stringify(S.notes)}catch(e){}}
+// ---- Boxing
+function punch(){const b=S.box;if(!b.on)return;let hit=0;
+  for(const t of b.t){if(t.dead)continue;if(Math.hypot(t.y-yaw,t.p-pitch)<9){t.dead=1;hit=1;b.combo++;b.score+=10*b.combo;break}}
+  if(!hit)b.combo=0;navigator.vibrate&&navigator.vibrate(hit?30:8)}
+function boxTick(now,dt){const b=S.box;if(!b.on)return;b.time-=dt;if(b.time<=0){b.on=0;return}
+  if(now-b.last>1100){b.last=now;b.t.push({y:yaw+(Math.random()*70-35),p:Math.random()*30-15,life:2.6})}
+  b.t.forEach(t=>t.life-=dt);b.t=b.t.filter(t=>t.life>0&&!t.dead)}
+// ---- HUD drawing
+let hits=[],T=0;
+const col=()=>S.beach?'#ffe100':'#33ffee',dim=()=>S.beach?'rgba(255,225,0,.35)':'rgba(51,255,238,.3)';
+function txt(s,x,y,sz,al,c){hx.font=(S.beach?'700 ':'')+sz+'px system-ui,sans-serif';hx.textAlign=al||'left';
+  if(S.beach){hx.lineWidth=3;hx.strokeStyle='#000';hx.strokeText(s,x,y)}hx.fillStyle=c||col();hx.fillText(s,x,y)}
+function btn(label,x,y,w,h,fn,on){hx.fillStyle=on?'rgba(51,255,238,.35)':'rgba(0,20,30,.6)';hx.strokeStyle=col();hx.lineWidth=1.5;
+  hx.beginPath();hx.roundRect(x,y,w,h,8);hx.fill();hx.stroke();txt(label,x+w/2,y+h/2+5,Math.min(16,h*.45),'center');hits.push({x,y,w,h,fn})}
+function reactor(cx,cy,r){const c=col();hx.save();hx.translate(cx,cy);hx.lineWidth=2;hx.strokeStyle=c;
+  const pulse=.6+.4*Math.sin(T*3);let g=hx.createRadialGradient(0,0,0,0,0,r*.6);g.addColorStop(0,'rgba(255,255,255,'+(.9*pulse)+')');g.addColorStop(.4,S.beach?'rgba(255,225,0,.5)':'rgba(51,255,238,.5)');g.addColorStop(1,'rgba(0,0,0,0)');
+  hx.fillStyle=g;hx.beginPath();hx.arc(0,0,r*.6,0,7);hx.fill();
+  hx.beginPath();hx.arc(0,0,r,0,7);hx.stroke();hx.beginPath();hx.arc(0,0,r*.75,0,7);hx.stroke();
+  hx.rotate(T*.6);for(let i=0;i<10;i++){hx.rotate(Math.PI/5);hx.fillStyle=dim();hx.beginPath();hx.moveTo(r*.78,-r*.07);hx.lineTo(r*.98,-r*.12);hx.lineTo(r*.98,r*.12);hx.lineTo(r*.78,r*.07);hx.closePath();hx.fill();hx.stroke()}
+  hx.rotate(-T*1.4);hx.lineWidth=3;hx.beginPath();for(let i=0;i<3;i++){hx.rotate(Math.PI*2/3);hx.moveTo(r*.15,0);hx.lineTo(r*.55,0)}hx.stroke();
+  hx.beginPath();hx.arc(0,0,r*.58,T,T+4);hx.stroke();hx.restore()}
+function radar(cx,cy,r){const c=col();hx.save();hx.translate(cx,cy);hx.lineWidth=1.5;hx.strokeStyle=c;
+  hx.fillStyle='rgba(0,30,40,.45)';hx.beginPath();hx.arc(0,0,r,0,7);hx.fill();
+  for(let i=1;i<=3;i++){hx.beginPath();hx.arc(0,0,r*i/3,0,7);hx.stroke()}hx.beginPath();hx.moveTo(-r,0);hx.lineTo(r,0);hx.moveTo(0,-r);hx.lineTo(0,r);hx.stroke();
+  const a=T*2;hx.save();hx.rotate(a);const g=hx.createLinearGradient(0,0,r,0);g.addColorStop(0,S.beach?'rgba(255,225,0,.6)':'rgba(51,255,238,.6)');g.addColorStop(1,'rgba(0,0,0,0)');
+  hx.fillStyle=g;hx.beginPath();hx.moveTo(0,0);hx.arc(0,0,r,-.5,0);hx.closePath();hx.fill();hx.restore();
+  hx.rotate(-roll*Math.PI/180*0);hx.fillStyle='#ff4060';
+  const bl=S.preds.length?S.preds.map(p=>[(p.x+p.w/2-.5)*r*1.8,(.5-(p.y+p.h/2))*r*1.6+r*.2]):[...Array(4)].map((_,i)=>[Math.sin(i*2.1+T*.2)*r*.6,Math.cos(i*3.3+T*.15)*r*.6]);
+  for(const [x,y] of bl){if(Math.hypot(x,y)<r){hx.globalAlpha=.5+.5*Math.sin(T*4+x);hx.beginPath();hx.arc(x,y,3.5,0,7);hx.fill()}}hx.globalAlpha=1;
+  txt('N',0,-r-4,11,'center');hx.restore()}
+function tape(cx,y){const w=Math.min(W2*.5,320),h=((sm.a-yaw0+360)%360);hx.save();hx.beginPath();hx.rect(cx-w/2,y-4,w,34);hx.clip();hx.strokeStyle=col();hx.lineWidth=1.5;
+  const hd=(sm.a+360)%360;for(let d=-60;d<=60;d+=5){const a=Math.round(hd/5)*5+d,x=cx+(a-hd)*w/90;const m=((a%360)+360)%360;hx.beginPath();hx.moveTo(x,y);hx.lineTo(x,y+(m%15==0?14:7));hx.stroke();
+    if(m%45==0)txt({0:'N',45:'NE',90:'E',135:'SE',180:'S',225:'SW',270:'W',315:'NW'}[m],x,y+28,12,'center')}hx.restore();
+  hx.fillStyle=col();hx.beginPath();hx.moveTo(cx,y-8);hx.lineTo(cx-5,y-15);hx.lineTo(cx+5,y-15);hx.fill();txt(Math.round(hd)+'°',cx,y-18,13,'center')}
+function horizon(cx,cy){hx.save();hx.translate(cx,cy);hx.rotate(-roll*Math.PI/180);hx.strokeStyle=dim();hx.lineWidth=1.5;const o=pitch*(W2/90);
+  hx.beginPath();hx.moveTo(-90,o);hx.lineTo(-28,o);hx.moveTo(28,o);hx.lineTo(90,o);hx.stroke();hx.restore();
+  hx.strokeStyle=col();hx.beginPath();hx.arc(cx,cy,14,0,7);hx.moveTo(cx-24,cy);hx.lineTo(cx-14,cy);hx.moveTo(cx+14,cy);hx.lineTo(cx+24,cy);hx.stroke()}
+function detections(){const c=col();hx.lineWidth=2;hx.strokeStyle=c;
+  for(const p of S.preds){const [x,y]=v2h(p.x,p.y),[x2,y2]=v2h(p.x+p.w,p.y+p.h);hx.strokeRect(x,y,x2-x,y2-y);txt(p.c+' '+Math.round(p.s*100)+'%',x+2,y-4,13)}
+  hx.fillStyle=dim();for(const [cx,cy] of S.cells){const [x,y]=v2h(cx,cy),[x2,y2]=v2h(cx+1/32,cy+1/18);hx.fillRect(x,y,x2-x,y2-y)}}
+function panel(title){const w=W2*.62,h=H*.52,x=(W2-w)/2,y=H*.2+Math.sin(T)*2;hx.fillStyle='rgba(0,18,28,.72)';hx.strokeStyle=col();hx.lineWidth=1.5;
+  hx.beginPath();hx.roundRect(x,y,w,h,14);hx.fill();hx.stroke();txt(title,x+16,y+26,18);
+  btn('◀ BACK',x+w-96,y+8,86,28,()=>S.app=null);return{x,y,w,h}}
+function apps(){
+  const P=panel(S.app.toUpperCase()),x=P.x+16,y=P.y+48,w=P.w-32,fs=14;
+  if(S.app=='scan'){btn(S.det?'DETECT: ON':'DETECT: OFF',x,y,150,32,()=>setDet(!S.det),S.det);
+    txt('Mode: '+(S.det?(S.mode=='ai'?'AI (coco-ssd)':'Motion fallback'):'off'),x,y+56,fs);txt(S.status,x,y+78,12);
+    txt(S.preds.length?S.preds.slice(0,5).map(p=>p.c).join(', '):(S.mode=='motion'?S.cells.length+' active cells':'No objects'),x,y+102,fs)}
+  else if(S.app=='maps'){if(!S.pos)txt('Waiting for GPS...',x,y+20,fs);else{txt(S.pos.latitude.toFixed(5)+', '+S.pos.longitude.toFixed(5),x,y+14,fs);txt('Speed '+(S.speed*3.6).toFixed(1)+' km/h',x,y+34,fs)}
+    const mx=x+w/2,my=y+P.h*.45,r=Math.min(P.h*.3,w/4);hx.strokeStyle=dim();hx.beginPath();hx.arc(mx,my,r,0,7);hx.stroke();
+    if(S.trail.length>1){const l=S.trail[S.trail.length-1];hx.strokeStyle=col();hx.beginPath();S.trail.forEach((p,i)=>{const px=mx+(p[0]-l[0])*1.1e5*Math.cos(l[1]*Math.PI/180)*.1,py=my-(p[1]-l[1])*1.1e5*.1;i?hx.lineTo(px,py):hx.moveTo(px,py)});hx.stroke()}
+    hx.save();hx.translate(mx,my);hx.rotate(-sm.a*Math.PI/180);hx.fillStyle='#f46';hx.beginPath();hx.moveTo(0,-r);hx.lineTo(-6,-r+14);hx.lineTo(6,-r+14);hx.fill();hx.restore();txt('N up = heading '+Math.round(sm.a)+'°',mx,my+r+18,12,'center')}
+  else if(S.app=='notes'){btn('+ ADD (voice)',x,y,140,32,()=>listen(addNote));S.notes.slice(0,5).forEach((n,i)=>txt('• '+n.slice(0,44),x,y+58+i*22,fs))}
+  else if(S.app=='chat'){btn('🎤 SPEAK',x,y,120,32,()=>listen(reply));S.chat.slice(-6).forEach((n,i)=>txt(n.slice(0,52),x,y+56+i*22,13))}
+  else if(S.app=='boxing'){const b=S.box;btn(b.on?'RUNNING':'START 30s',x,y,130,32,()=>{if(!b.on)Object.assign(b,{on:1,t:[],score:0,combo:0,time:30,last:0})});
+    txt('Score '+b.score+'  Combo x'+b.combo+'  Time '+Math.max(0,b.time|0),x+146,y+22,16);txt('Aim reticle at targets, tap / punch to hit',x,y+60,13)}}
+function targets(){for(const t of S.box.t){const x=W2/2+(t.y-yaw)*W2/90,y=H/2-(t.p-pitch)*W2/90,s=26+8*Math.sin(T*8);
+  hx.strokeStyle='#ff4060';hx.lineWidth=3;hx.beginPath();hx.arc(x,y,s,0,7);hx.stroke();hx.fillStyle='rgba(255,64,96,.35)';hx.fill()}}
+function drawHUD(now){
+  hx.setTransform(HS,0,0,HS,0,0);hx.clearRect(0,0,W2,H);hits=[];hx.lineCap='round';
+  const cx=W2/2,cy=H/2;horizon(cx,cy);tape(cx,H*.07);
+  if(S.det||S.app=='scan')detections();
+  if(S.box.on)targets();
+  reactor(W2*.16,H*.8,Math.min(H*.12,W2*.09));radar(W2*.84,H*.8,Math.min(H*.13,W2*.1));
+  txt(new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),W2*.04,H*.1,16);
+  txt((S.det?'SCAN:'+(S.mode=='ai'?'AI':'MOT'):'SCAN:OFF')+(S.beach?'  BEACH':''),W2*.04,H*.1+20,12);
+  if(S.beach){const m=((Date.now()-S.sun)/60000)|0;if(S.sun){txt('SUNSCREEN '+m+'/120 min',W2*.04,H*.1+40,12,'left',m>=120?'#f44':col())}
+    if(!S.app)btn(S.sun?'RESET SUNSCREEN':'START SUNSCREEN TIMER',W2*.04,H*.1+50,150,26,()=>S.sun=Date.now())}
+  if(S.app)apps();
+  else btn(S.menu?'✕':'APPS',W2*.84,H*.05,W2*.12,34,()=>S.menu=!S.menu,S.menu);
+  if(S.menu&&!S.app){const names=[['scan','SCAN'],['maps','MAPS'],['notes','NOTES'],['boxing','BOXING'],['chat','AI CHAT']],w=Math.min(96,W2*.17),g=10,tot=5*w+4*g,x0=(W2-tot)/2,y=H*.36+Math.sin(T*1.5)*3;
+    names.forEach((n,i)=>btn(n[1],x0+i*(w+g),y,w,w*.9,()=>{S.app=n[0];S.menu=0;if(n[0]=='scan'&&!S.det)setDet(1);if(n[0]=='maps')startGeo()}))}
+  if(S.status&&S.det){}
+  hx.globalAlpha=.07;hx.fillStyle=col();for(let y=0;y<H;y+=4)hx.fillRect(0,y,W2,1);hx.globalAlpha=1}
+// ---- Input
+function mapTap(px,py){const e=px>innerWidth/2?1:0,off=(S.ipd-64)*.0067;let u=((px%(innerWidth/2))/W2)+(e?-off:off),v=py/H;
+  const k=S.barrel?.22:0;let x=(u-.5)*2,y=(v-.5)*2,r2=x*x+y*y;x*=1+k*r2;y*=1+k*r2;x/=1+k*.5;y/=1+k*.5;return[(x*.5+.5)*W2,(y*.5+.5)*H]}
+addEventListener('pointerdown',e=>{if($('start').style.display!='none'||e.target.closest('#ctl'))return;
+  const[p,q]=mapTap(e.clientX,e.clientY);for(const h of hits)if(p>=h.x&&p<=h.x+h.w&&q>=h.y&&q<=h.y+h.h){h.fn();return}
+  if(S.app=='boxing'&&S.box.on){punch();return}showCtl()});
+// ---- Main loop
+let tl=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-tl)/1000);tl=now;T+=dt;
+  updOri();boxTick(now/1000,dt);detect(now);
+  const va=cam.videoWidth&&cam.videoHeight?cam.videoWidth/cam.videoHeight:16/9,ea=W2/H;vs=va>ea?[ea/va,1]:[1,va/ea];
+  drawHUD(now);
+  gl.activeTexture(gl.TEXTURE0);if(cam.readyState>=2)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cam);
+  gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,hud);
+  gl.uniform2f(U
